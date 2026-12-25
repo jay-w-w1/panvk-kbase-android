@@ -1,6 +1,7 @@
 # Build a PanVK libvulkan_panfrost.so for iDroid on
 # Redmi Note 11T Pro (22041216C / Dimensity 8100 / Mali-G610 MC6 / kbase r32p1)
 # Fixes from tiann/iDroid#3748 applied on top of zenithblue-oss/panvk-kbase-android p0175.
+# Fix 1 reverted to test present/fence sync (display copy stall).
 name: Build iDroid PanVK (Mali-G610 r32p1)
 
 on:
@@ -61,11 +62,10 @@ jobs:
           MESA="$PWD/work/mesa-universal" \
             sh ./scripts/prepare-rc5-tree.sh --mesa "$PWD/work/mesa-universal"
 
-      - name: Apply iDroid fix 1/5
+      - name: Apply iDroid fix 1/5 (reverted for present-fence test)
         run: |
-          mkdir -p idroid-fixes
-          echo 'LS0tIGEvc3JjL3BhbmZyb3N0L3Z1bGthbi9wYW52a192WF9kZXZpY2UuYworKysgYi9zcmMvcGFuZnJvc3QvdnVsa2FuL3BhbnZrX3ZYX2RldmljZS5jCkBAIC03NTYsNyArNzU2LDExIEBACiAgICBkZXZpY2UtPnZrLnNoYWRlcl9vcHMgPSAmcGFudmtfcGVyX2FyY2goZGV2aWNlX3NoYWRlcl9vcHMpOwogICAgZGV2aWNlLT52ay5jaGVja19zdGF0dXMgPSBwYW52a19kZXZpY2VfY2hlY2tfc3RhdHVzOwogICAgZGV2aWNlLT52ay5nZXRfdGltZXN0YW1wID0gcGFudmtfZGV2aWNlX2dldF90aW1lc3RhbXA7Ci0gICBkZXZpY2UtPnZrLmNvcHlfc3luY19wYXlsb2FkcyA9IHZrX2RybV9zeW5jb2JqX2NvcHlfcGF5bG9hZHM7CisgICAvKiBPbiBrYmFzZSB0aGUgRFJNIHN5bmNvYmogY29weSBwYXRoIG1ha2VzCisgICAgKiB2a1F1ZXVlU2lnbmFsUmVsZWFzZUltYWdlQU5EUk9JRCBmYWlsIHdpdGggVktfRVJST1JfVU5LTk9XTiwgd2hpY2gKKyAgICAqIGJsYWNrLXNjcmVlbnMgdGhlIEFuZHJvaWQgZGlzcGxheS4gKi8KKyAgIGlmICghcGh5c2ljYWxfZGV2aWNlLT5rYmFzZV9ub2RlX3BhdGhbMF0pCisgICAgICBkZXZpY2UtPnZrLmNvcHlfc3luY19wYXlsb2FkcyA9IHZrX2RybV9zeW5jb2JqX2NvcHlfcGF5bG9hZHM7CiAKICAgIGRldmljZS0+a21vZC5hbGxvY2F0b3IgPSAoc3RydWN0IHBhbl9rbW9kX2FsbG9jYXRvcil7CiAgICAgICAuemFsbG9jID0gcGFudmtfa21vZF96YWxsb2MsCg==' | base64 -d > "idroid-fixes/0001-panvk-do-not-use-drm-syncobj-copy-payloads-on-kbase.patch"
-          git -C work/mesa-universal apply "$PWD/idroid-fixes/0001-panvk-do-not-use-drm-syncobj-copy-payloads-on-kbase.patch"
+          echo "Skipping fix 1: keep upstream vk_drm_syncobj_copy_payloads on kbase"
+
       - name: Apply iDroid fix 2/5
         run: |
           mkdir -p idroid-fixes
