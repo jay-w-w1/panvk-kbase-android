@@ -25,13 +25,15 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             meson ninja-build pkg-config cmake git curl unzip ca-certificates \
             llvm-20-dev clang-20 libclang-20-dev libllvmspirvlib-20-dev spirv-tools \
-            python3-mako python3-packaging python3-yaml \
+            python3-pip python3-mako python3-packaging python3-yaml \
             libdrm-dev libpciaccess-dev libelf-dev zlib1g-dev \
             libxcb1-dev libx11-xcb-dev libxshmfence-dev \
             libwayland-dev wayland-protocols
+          # Meson's CMake trace parser fails with CMake 4.x on this runner; pin CMake 3.31.
+          python3 -m pip install --break-system-packages --force-reinstall --no-cache-dir "cmake==3.31.6"
           echo "LLVM_CONFIG=/usr/bin/llvm-config-20" >> "$GITHUB_ENV"
-          echo "CMAKE=/usr/bin/cmake" >> "$GITHUB_ENV"
-          echo "PATH=/usr/lib/llvm-20/bin:/usr/bin:/bin:$PATH" >> "$GITHUB_ENV"
+          echo "CMAKE=/usr/local/bin/cmake" >> "$GITHUB_ENV"
+          echo "PATH=/usr/local/bin:/usr/lib/llvm-20/bin:/usr/bin:/bin:$PATH" >> "$GITHUB_ENV"
           git config --global user.email "ci@example.com"
           git config --global user.name "CI"
 
