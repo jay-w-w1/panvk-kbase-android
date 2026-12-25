@@ -28,7 +28,10 @@ jobs:
             spirv-tools spirv-tools-dev \
             python3-pip python3-mako python3-packaging python3-yaml \
             libdrm-dev libpciaccess-dev libelf-dev zlib1g-dev \
-            libxcb1-dev libx11-xcb-dev libxshmfence-dev \
+            libxcb1-dev libxcb-shm0-dev libxcb-randr0-dev libxcb-dri3-dev \
+            libxcb-present-dev libxcb-sync-dev libxcb-xfixes0-dev \
+            libxcb-dri2-0-dev libxcb-render0-dev \
+            libx11-xcb-dev libxshmfence-dev \
             libwayland-dev wayland-protocols
           # Meson's CMake trace parser fails with CMake 4.x on this runner; use pip's cmake 3.31
           # binary directly (runner's /usr/local/bin/cmake is a preinstalled 4.5.1).
