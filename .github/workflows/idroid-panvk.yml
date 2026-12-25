@@ -1,7 +1,7 @@
 # Build a PanVK libvulkan_panfrost.so for iDroid on
 # Redmi Note 11T Pro (22041216C / Dimensity 8100 / Mali-G610 MC6 / kbase r32p1)
 # Fixes from tiann/iDroid#3748 applied on top of zenithblue-oss/panvk-kbase-android p0175.
-# Fix 1 reverted to test present/fence sync (display copy stall).
+# Build recipe aligned with tiann/iDroid#3748 known-good driver.
 name: Build iDroid PanVK (Mali-G610 r32p1)
 
 on:
@@ -55,41 +55,44 @@ jobs:
       - name: Fetch pinned Mesa 5a07217f
         run: sh ./scripts/fetch-mesa.sh
 
-      - name: Build p0175 patch tree (398 patches)
+      - name: Build p0175 patch tree (#3748 recipe)
         run: |
-          chmod +x ./scripts/prepare-rc5-tree.sh
-          git -C work/mesa worktree add --detach "$PWD/work/mesa-universal" 5a07217f
-          MESA="$PWD/work/mesa-universal" \
-            sh ./scripts/prepare-rc5-tree.sh --mesa "$PWD/work/mesa-universal"
-
-      - name: Apply iDroid fix 1/5 (reverted for present-fence test)
+          sh ./scripts/apply-patches.sh --profile g615-v11-csf
+          for p in patches/jm-v7-wip/*.patch; do
+            git -C work/mesa apply "$PWD/$p"
+          done
+          printf 'p0175\n' > work/mesa/.panvk-patchlevel
+          sed -i 's|"$NDK_BIN/llvm-strip" "$DDIR/libvulkan_panfrost.so"|"$NDK_BIN/llvm-strip" --strip-unneeded "$DDIR/libvulkan_panfrost.so"|' scripts/build-android.sh
+          grep llvm-strip scripts/build-android.sh
+      - name: Apply iDroid fix 1/5
         run: |
-          echo "Skipping fix 1: keep upstream vk_drm_syncobj_copy_payloads on kbase"
-
+          mkdir -p idroid-fixes
+          echo 'LS0tIGEvc3JjL3BhbmZyb3N0L3Z1bGthbi9wYW52a192WF9kZXZpY2UuYworKysgYi9zcmMvcGFuZnJvc3QvdnVsa2FuL3BhbnZrX3ZYX2RldmljZS5jCkBAIC03NTYsNyArNzU2LDExIEBACiAgICBkZXZpY2UtPnZrLnNoYWRlcl9vcHMgPSAmcGFudmtfcGVyX2FyY2goZGV2aWNlX3NoYWRlcl9vcHMpOwogICAgZGV2aWNlLT52ay5jaGVja19zdGF0dXMgPSBwYW52a19kZXZpY2VfY2hlY2tfc3RhdHVzOwogICAgZGV2aWNlLT52ay5nZXRfdGltZXN0YW1wID0gcGFudmtfZGV2aWNlX2dldF90aW1lc3RhbXA7Ci0gICBkZXZpY2UtPnZrLmNvcHlfc3luY19wYXlsb2FkcyA9IHZrX2RybV9zeW5jb2JqX2NvcHlfcGF5bG9hZHM7CisgICAvKiBPbiBrYmFzZSB0aGUgRFJNIHN5bmNvYmogY29weSBwYXRoIG1ha2VzCisgICAgKiB2a1F1ZXVlU2lnbmFsUmVsZWFzZUltYWdlQU5EUk9JRCBmYWlsIHdpdGggVktfRVJST1JfVU5LTk9XTiwgd2hpY2gKKyAgICAqIGJsYWNrLXNjcmVlbnMgdGhlIEFuZHJvaWQgZGlzcGxheS4gKi8KKyAgIGlmICghcGh5c2ljYWxfZGV2aWNlLT5rYmFzZV9ub2RlX3BhdGhbMF0pCisgICAgICBkZXZpY2UtPnZrLmNvcHlfc3luY19wYXlsb2FkcyA9IHZrX2RybV9zeW5jb2JqX2NvcHlfcGF5bG9hZHM7CiAKICAgIGRldmljZS0+a21vZC5hbGxvY2F0b3IgPSAoc3RydWN0IHBhbl9rbW9kX2FsbG9jYXRvcil7CiAgICAgICAuemFsbG9jID0gcGFudmtfa21vZF96YWxsb2MsCg==' | base64 -d > "idroid-fixes/0001-panvk-do-not-use-drm-syncobj-copy-payloads-on-kbase.patch"
+          git -C work/mesa apply "$PWD/idroid-fixes/0001-panvk-do-not-use-drm-syncobj-copy-payloads-on-kbase.patch"
       - name: Apply iDroid fix 2/5
         run: |
           mkdir -p idroid-fixes
           echo 'LS0tIGEvc3JjL3Z1bGthbi9ydW50aW1lL3ZrX2FuZHJvaWQuYworKysgYi9zcmMvdnVsa2FuL3J1bnRpbWUvdmtfYW5kcm9pZC5jCkBAIC0yMTksMzAgKzIxOSw2MyBAQAogewogICAgYXNzZXJ0KGFuYiAmJiBhbmItPmhhbmRsZSAmJiBhbmItPmhhbmRsZS0+bnVtRmRzID4gMCk7CiAKLSAgIGludCBkbWFfYnVmX2ZkID0gYW5iLT5oYW5kbGUtPmRhdGFbMF07Ci0KICAgIC8qIFF1ZXJ5IGltYWdlIG1lbW9yeSByZXF1aXJlbWVudHMgZm9yIHNpemUgYW5kIHN1cHBvcnRlZCBtZW1vcnkgdHlwZXMgKi8KICAgIFZrTWVtb3J5UmVxdWlyZW1lbnRzIG1lbV9yZXFzOwogICAgZGV2aWNlLT5kaXNwYXRjaF90YWJsZS5HZXRJbWFnZU1lbW9yeVJlcXVpcmVtZW50cygKICAgICAgIChWa0RldmljZSlkZXZpY2UsIChWa0ltYWdlKWltYWdlLCAmbWVtX3JlcXMpOwogCisgICAvKiBHcmFsbG9jIGhhbmRsZXMgbWF5IGNhcnJ5IHN5bmMgZmVuY2UgZmRzIGFsb25nc2lkZSBkbWEtYnVmIGZkcyBhbmQgdGhlCisgICAgKiBkbWEtYnVmIGlzIG5vdCBhbHdheXMgZGF0YVswXS4gSXRlcmF0ZSBldmVyeSBmZCwgc2tpcCBub24tc2Vla2FibGUgZmRzCisgICAgKiAoc3luYyBmZW5jZXMpLCBhbmQgb25seSBxdWVyeSBHZXRNZW1vcnlGZFByb3BlcnRpZXNLSFIgb24gc2Vla2FibGUKKyAgICAqIGRtYS1idWYgZmRzLiAqLworICAgaW50IGRtYV9idWZfZmQgPSAtMTsKKyAgIHVpbnQzMl90IGNvbXBhdGlibGVfdHlwZXMgPSAwOwogICAgVmtNZW1vcnlGZFByb3BlcnRpZXNLSFIgZmRfcHJvcHMgPSB7CiAgICAgICAuc1R5cGUgPSBWS19TVFJVQ1RVUkVfVFlQRV9NRU1PUllfRkRfUFJPUEVSVElFU19LSFIsCiAgICB9OwotICAgVmtSZXN1bHQgcmVzdWx0ID0gZGV2aWNlLT5kaXNwYXRjaF90YWJsZS5HZXRNZW1vcnlGZFByb3BlcnRpZXNLSFIoCi0gICAgICAoVmtEZXZpY2UpZGV2aWNlLCBWS19FWFRFUk5BTF9NRU1PUllfSEFORExFX1RZUEVfRE1BX0JVRl9CSVRfRVhULAotICAgICAgZG1hX2J1Zl9mZCwgJmZkX3Byb3BzKTsKLSAgIGlmIChyZXN1bHQgIT0gVktfU1VDQ0VTUykgewotICAgICAgbWVzYV9sb2dlKCJHZXRNZW1vcnlGZFByb3BlcnRpZXNLSFIgZmFpbGVkIik7Ci0gICAgICByZXR1cm4gcmVzdWx0OwotICAgfQotCi0gICB1aW50MzJfdCBjb21wYXRpYmxlX3R5cGVzID0gbWVtX3JlcXMubWVtb3J5VHlwZUJpdHMgJiBmZF9wcm9wcy5tZW1vcnlUeXBlQml0czsKLSAgIGlmICghY29tcGF0aWJsZV90eXBlcykgewotICAgICAgbWVzYV9sb2dlKCJObyBjb21wYXRpYmxlIEFIQiBtZW0gdHlwZXMgKGltZ19yZXFzPSUjYixmZF9yZXFzPSUjYikiLAotICAgICAgICAgICAgICAgICBtZW1fcmVxcy5tZW1vcnlUeXBlQml0cywgZmRfcHJvcHMubWVtb3J5VHlwZUJpdHMpOworICAgZm9yIChpbnQgaSA9IDA7IGkgPCBhbmItPmhhbmRsZS0+bnVtRmRzOyBpKyspIHsKKyAgICAgIGludCBmZCA9IGFuYi0+aGFuZGxlLT5kYXRhW2ldOworICAgICAgaWYgKGZkIDwgMCB8fCBsc2VlayhmZCwgMCwgU0VFS19FTkQpIDwgMCkKKyAgICAgICAgIGNvbnRpbnVlOworCisgICAgICBWa01lbW9yeUZkUHJvcGVydGllc0tIUiBwcm9wcyA9IHsKKyAgICAgICAgIC5zVHlwZSA9IFZLX1NUUlVDVFVSRV9UWVBFX01FTU9SWV9GRF9QUk9QRVJUSUVTX0tIUiwKKyAgICAgIH07CisgICAgICBpZiAoZGV2aWNlLT5kaXNwYXRjaF90YWJsZS5HZXRNZW1vcnlGZFByb3BlcnRpZXNLSFIoCisgICAgICAgICAgICAgKFZrRGV2aWNlKWRldmljZSwgVktfRVhURVJOQUxfTUVNT1JZX0hBTkRMRV9UWVBFX0RNQV9CVUZfQklUX0VYVCwKKyAgICAgICAgICAgICBmZCwgJnByb3BzKSAhPSBWS19TVUNDRVNTKQorICAgICAgICAgY29udGludWU7CisKKyAgICAgIHVpbnQzMl90IHR5cGVzID0gbWVtX3JlcXMubWVtb3J5VHlwZUJpdHMgJiBwcm9wcy5tZW1vcnlUeXBlQml0czsKKyAgICAgIGlmICh0eXBlcykgeworICAgICAgICAgZG1hX2J1Zl9mZCA9IGZkOworICAgICAgICAgZmRfcHJvcHMgPSBwcm9wczsKKyAgICAgICAgIGNvbXBhdGlibGVfdHlwZXMgPSB0eXBlczsKKyAgICAgICAgIGJyZWFrOworICAgICAgfQorICAgfQorCisgICAvKiBMaW5lYXIgZmFsbGJhY2sgZm9yIGxheW91dHMgd2hvc2UgZmQgcHJvcGVydGllcyBjYW5ub3QgYmUgcXVlcmllZC4gKi8KKyAgIGlmIChkbWFfYnVmX2ZkIDwgMCkgeworICAgICAgZm9yIChpbnQgaSA9IDA7IGkgPCBhbmItPmhhbmRsZS0+bnVtRmRzOyBpKyspIHsKKyAgICAgICAgIGludCBmZCA9IGFuYi0+aGFuZGxlLT5kYXRhW2ldOworICAgICAgICAgaWYgKGZkID49IDAgJiYgbHNlZWsoZmQsIDAsIFNFRUtfRU5EKSA+PSAwKSB7CisgICAgICAgICAgICBkbWFfYnVmX2ZkID0gZmQ7CisgICAgICAgICAgICBjb21wYXRpYmxlX3R5cGVzID0gbWVtX3JlcXMubWVtb3J5VHlwZUJpdHM7CisgICAgICAgICAgICBtZXNhX2xvZ2koIkdldE1lbW9yeUZkUHJvcGVydGllc0tIUiBmYWlsZWQgZm9yIGFsbCBBTkIgZmRzOyAiCisgICAgICAgICAgICAgICAgICAgICAgImxpbmVhciBmYWxsYmFjayBvbiBmZCAlZCIsIGZkKTsKKyAgICAgICAgICAgIGJyZWFrOworICAgICAgICAgfQorICAgICAgfQorICAgfQorCisgICBpZiAoZG1hX2J1Zl9mZCA8IDAgfHwgIWNvbXBhdGlibGVfdHlwZXMpIHsKKyAgICAgIG1lc2FfbG9nZSgiTm8gY29tcGF0aWJsZSBBSEIgbWVtIHR5cGVzIChpbWdfcmVxcz0lI2IpIiwKKyAgICAgICAgICAgICAgICAgbWVtX3JlcXMubWVtb3J5VHlwZUJpdHMpOwogICAgICAgcmV0dXJuIFZLX0VSUk9SX0lOVkFMSURfRVhURVJOQUxfSEFORExFOwogICAgfQorCisgICBWa1Jlc3VsdCByZXN1bHQgPSBWS19TVUNDRVNTOwogCiAgICBpbnQgZHVwX2ZkID0gb3NfZHVwZmRfY2xvZXhlYyhkbWFfYnVmX2ZkKTsKICAgIGlmIChkdXBfZmQgPCAwKSB7Cg==' | base64 -d > "idroid-fixes/0002-vk_android-import-anb-iterate-all-fds-and-linear-fallback.patch"
-          git -C work/mesa-universal apply "$PWD/idroid-fixes/0002-vk_android-import-anb-iterate-all-fds-and-linear-fallback.patch"
+          git -C work/mesa apply "$PWD/idroid-fixes/0002-vk_android-import-anb-iterate-all-fds-and-linear-fallback.patch"
       - name: Apply iDroid fix 3/5
         run: |
           mkdir -p idroid-fixes
           echo 'LS0tIGEvc3JjL3Z1bGthbi9ydW50aW1lL3ZrX3N5bmNfdGltZWxpbmUuYworKysgYi9zcmMvdnVsa2FuL3J1bnRpbWUvdmtfc3luY190aW1lbGluZS5jCkBAIC01MDgsMTQgKzUwOCwxOCBAQAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICB1aW50NjRfdCBhYnNfdGltZW91dF9ucykKIHsKICAgIHN0cnVjdCB0aW1lc3BlYyBhYnNfdGltZW91dF90czsKLSAgIHRpbWVzcGVjX2Zyb21fbnNlYygmYWJzX3RpbWVvdXRfdHMsIGFic190aW1lb3V0X25zKTsKKyAgIGNvbnN0IGJvb2wgaW5maW5pdGUgPSBhYnNfdGltZW91dF9ucyA9PSBVSU5UNjRfTUFYOworICAgaWYgKCFpbmZpbml0ZSkKKyAgICAgIHRpbWVzcGVjX2Zyb21fbnNlYygmYWJzX3RpbWVvdXRfdHMsIGFic190aW1lb3V0X25zKTsKIAogICAgLyogV2FpdCBvbiB0aGUgcXVldWVfc3VibWl0IGNvbmRpdGlvbiB2YXJpYWJsZSB1bnRpbCB0aGUgdGltZWxpbmUgaGFzIGEKICAgICAqIHRpbWUgcG9pbnQgcGVuZGluZyB0aGF0J3MgYXQgbGVhc3QgYXMgaGlnaCBhcyB3YWl0X3ZhbHVlLgogICAgICovCiAgICB3aGlsZSAoc3RhdGUtPmhpZ2hlc3RfcGVuZGluZyA8IHdhaXRfdmFsdWUpIHsKLSAgICAgIGludCByZXQgPSB1X2NuZF9tb25vdG9uaWNfdGltZWR3YWl0KCZzdGF0ZS0+Y29uZCwgJnN0YXRlLT5tdXRleCwKLSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICZhYnNfdGltZW91dF90cyk7CisgICAgICBpbnQgcmV0ID0gaW5maW5pdGUKKyAgICAgICAgICAgICAgICAgICA/IHVfY25kX21vbm90b25pY193YWl0KCZzdGF0ZS0+Y29uZCwgJnN0YXRlLT5tdXRleCkKKyAgICAgICAgICAgICAgICAgICA6IHVfY25kX21vbm90b25pY190aW1lZHdhaXQoJnN0YXRlLT5jb25kLCAmc3RhdGUtPm11dGV4LAorICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAmYWJzX3RpbWVvdXRfdHMpOwogICAgICAgaWYgKHJldCA9PSB0aHJkX3RpbWVkb3V0KQogICAgICAgICAgcmV0dXJuIFZLX1RJTUVPVVQ7CiAK' | base64 -d > "idroid-fixes/0003-vk_sync-timeline-use-unbounded-wait-for-infinite-timeout.patch"
-          git -C work/mesa-universal apply "$PWD/idroid-fixes/0003-vk_sync-timeline-use-unbounded-wait-for-infinite-timeout.patch"
+          git -C work/mesa apply "$PWD/idroid-fixes/0003-vk_sync-timeline-use-unbounded-wait-for-infinite-timeout.patch"
       - name: Apply iDroid fix 4/5
         run: |
           mkdir -p idroid-fixes
           echo 'LS0tIGEvc3JjL3BhbmZyb3N0L3Z1bGthbi9wYW52a19waHlzaWNhbF9kZXZpY2UuYworKysgYi9zcmMvcGFuZnJvc3QvdnVsa2FuL3BhbnZrX3BoeXNpY2FsX2RldmljZS5jCkBAIC04NDEsNyArODQxLDkgQEAKICAgICAgICAgICAgICAgICAgICAgICAgIHVpbnQ2NF90IGFic190aW1lb3V0X25zKQogewogICAgc3RydWN0IHRpbWVzcGVjIGFic190aW1lb3V0X3RzOwotICAgdGltZXNwZWNfZnJvbV9uc2VjKCZhYnNfdGltZW91dF90cywgYWJzX3RpbWVvdXRfbnMpOworICAgY29uc3QgYm9vbCBpbmZpbml0ZSA9IGFic190aW1lb3V0X25zID09IFVJTlQ2NF9NQVg7CisgICBpZiAoIWluZmluaXRlKQorICAgICAgdGltZXNwZWNfZnJvbV9uc2VjKCZhYnNfdGltZW91dF90cywgYWJzX3RpbWVvdXRfbnMpOwogCiAgICBtdHhfbG9jaygma3MtPm11dGV4KTsKICAgIHdoaWxlICh0cnVlKSB7Cg==' | base64 -d > "idroid-fixes/0004-panvk-kbase-sync-use-unbounded-wait-for-infinite-timeout.patch"
-          git -C work/mesa-universal apply "$PWD/idroid-fixes/0004-panvk-kbase-sync-use-unbounded-wait-for-infinite-timeout.patch"
+          git -C work/mesa apply "$PWD/idroid-fixes/0004-panvk-kbase-sync-use-unbounded-wait-for-infinite-timeout.patch"
       - name: Apply iDroid fix 5/5
         run: |
           mkdir -p idroid-fixes
           echo 'LS0tIGEvc3JjL3BhbmZyb3N0L3Z1bGthbi9wYW52a19waHlzaWNhbF9kZXZpY2UuYworKysgYi9zcmMvcGFuZnJvc3QvdnVsa2FuL3BhbnZrX3BoeXNpY2FsX2RldmljZS5jCkBAIC04OTMsOCArODkzLDEwIEBACiAgICAgICAgICAgICByZXR1cm4gVktfVElNRU9VVDsKICAgICAgICAgIH0KIAotICAgICAgICAgaW50IHJldCA9IHVfY25kX21vbm90b25pY190aW1lZHdhaXQoJmtzLT5jb25kLCAma3MtPm11dGV4LAotICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICZhYnNfdGltZW91dF90cyk7CisgICAgICAgICBpbnQgcmV0ID0gaW5maW5pdGUKKyAgICAgICAgICAgICAgICAgICAgICA/IHVfY25kX21vbm90b25pY193YWl0KCZrcy0+Y29uZCwgJmtzLT5tdXRleCkKKyAgICAgICAgICAgICAgICAgICAgICA6IHVfY25kX21vbm90b25pY190aW1lZHdhaXQoJmtzLT5jb25kLCAma3MtPm11dGV4LAorICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgJmFic190aW1lb3V0X3RzKTsKICAgICAgICAgIGlmIChyZXQgPT0gdGhyZF90aW1lZG91dCkgewogICAgICAgICAgICAgbXR4X3VubG9jaygma3MtPm11dGV4KTsKICAgICAgICAgICAgIHJldHVybiBWS19USU1FT1VUOwo=' | base64 -d > "idroid-fixes/0005-panvk-kbase-sync-wait-branch-unbounded.patch"
-          git -C work/mesa-universal apply "$PWD/idroid-fixes/0005-panvk-kbase-sync-wait-branch-unbounded.patch"
+          git -C work/mesa apply "$PWD/idroid-fixes/0005-panvk-kbase-sync-wait-branch-unbounded.patch"
 
       - name: Build Android/Bionic arm64 PanVK ICD
         run: |
-          MESA="$PWD/work/mesa-universal" \
+          MESA="$PWD/work/mesa" \
             sh ./scripts/build-android.sh --profile g615-v11-csf \
             --ndk "$ANDROID_NDK_ROOT"
 
