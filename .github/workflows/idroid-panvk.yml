@@ -37,13 +37,14 @@ jobs:
           echo "ANDROID_NDK_ROOT=$RUNNER_TEMP/ndk/android-ndk-r27c" >> "$GITHUB_ENV"
 
       - name: Fetch pinned Mesa 5a07217f
-        run: ./scripts/fetch-mesa.sh
+        run: sh ./scripts/fetch-mesa.sh
 
       - name: Build p0175 patch tree (398 patches)
         run: |
+          chmod +x ./scripts/prepare-rc5-tree.sh
           git -C work/mesa worktree add --detach "$PWD/work/mesa-universal" 5a07217f
           MESA="$PWD/work/mesa-universal" \
-            ./scripts/prepare-rc5-tree.sh --mesa "$PWD/work/mesa-universal"
+            sh ./scripts/prepare-rc5-tree.sh --mesa "$PWD/work/mesa-universal"
 
       - name: Apply iDroid fix 1/5
         run: |
@@ -74,7 +75,7 @@ jobs:
       - name: Build Android/Bionic arm64 PanVK ICD
         run: |
           MESA="$PWD/work/mesa-universal" \
-            ./scripts/build-android.sh --profile g615-v11-csf \
+            sh ./scripts/build-android.sh --profile g615-v11-csf \
             --ndk "$ANDROID_NDK_ROOT"
 
       - name: Verify and checksum
