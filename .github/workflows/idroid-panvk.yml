@@ -25,7 +25,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             meson ninja-build pkg-config git curl unzip ca-certificates \
             clang llvm llvm-dev libclang-dev \
-            libxcb1-dev libx11-xcb-dev libxshmfence-dev
+            libdrm-dev libpciaccess-dev libelf-dev zlib1g-dev \
+            libxcb1-dev libx11-xcb-dev libxshmfence-dev \
+            libwayland-dev wayland-protocols
           git config --global user.email "ci@example.com"
           git config --global user.name "CI"
 
